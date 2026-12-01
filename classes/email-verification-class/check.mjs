@@ -42,8 +42,8 @@ function slowExpiry(store) {
 assert.deepEqual(m.DEFAULT_SETTINGS, { codeLength: 6, expiryMinutes: 15, cookieName: 'shop_email_verified', tokenMinutes: 30, tokenSecretVariable: 'EMAIL_TOKEN_SECRET' });
 assert.deepEqual(m.settingsFrom({ codeLength: '{{codeLength}}', expiryMinutes: '{{expiryMinutes}}', cookieName: '{{cookieName}}', tokenMinutes: '{{tokenMinutes}}',
   tokenSecretVariable: '{{tokenSecretVariable}}' }), m.DEFAULT_SETTINGS);
-assert.deepEqual(m.settingsFrom({ codeLength: '8', expiryMinutes: '30', cookieName: 'studio_email', tokenMinutes: '20', tokenSecretVariable: 'STUDIO_SECRET' }),
-  { codeLength: 8, expiryMinutes: 30, cookieName: 'studio_email', tokenMinutes: 20, tokenSecretVariable: 'STUDIO_SECRET' });
+assert.deepEqual(m.settingsFrom({ codeLength: '8', expiryMinutes: '30', cookieName: 'shop_email', tokenMinutes: '20', tokenSecretVariable: 'SHOP_TOKEN_SECRET' }),
+  { codeLength: 8, expiryMinutes: 30, cookieName: 'shop_email', tokenMinutes: 20, tokenSecretVariable: 'SHOP_TOKEN_SECRET' });
 for (const bad of [{ codeLength: '2' }, { codeLength: 'six' }, { expiryMinutes: '0' }, { cookieName: 'bad name' }, { cookieName: '1st' }, { tokenMinutes: 0 },
   { tokenSecretVariable: 'lower' }]) {
   assert.throws(() => m.settingsFrom(bad), RangeError, JSON.stringify(bad));
@@ -56,8 +56,8 @@ for (const bad of ['', 'ana', 'ana@', '@example.com', 'ana@example', 'ana @examp
   assert.equal(m.normaliseEmail(bad), null, String(bad));
 }
 assert.equal(m.verificationPath('/es/gift-cards', 'ana+gift@example.com', 'X4KM9P'), '/es/gift-cards?verify=X4KM9P&email=ana%2Bgift%40example.com');
-assert.equal(m.verificationPath('https://studio.example.com/en/gift-cards?step=3', 'ana@example.com', 'X4KM9P'),
-  'https://studio.example.com/en/gift-cards?step=3&verify=X4KM9P&email=ana%40example.com');
+assert.equal(m.verificationPath('https://shop.example.com/en/gift-cards?step=3', 'ana@example.com', 'X4KM9P'),
+  'https://shop.example.com/en/gift-cards?step=3&verify=X4KM9P&email=ana%40example.com');
 
 // The service needs a store and codes; a token secret under 32 characters is refused when it is created.
 assert.throws(() => m.createEmailVerification({ codes: shortCodes(), env }), TypeError);
@@ -172,12 +172,12 @@ clock += 9 * MINUTE;
 assert.equal((await lagging.confirm('sara@example.com', fresh.code)).ok, true);
 
 // Settings reach the service: code length, expiry, the cookie, the token's lifetime and the secret's variable.
-const custom = m.createEmailVerification({ records: createStore({ now }), codes: shortCodes(17), now, env: { STUDIO_SECRET: env.EMAIL_TOKEN_SECRET },
-  settings: { codeLength: 8, cookieName: 'studio_email', tokenMinutes: 10, tokenSecretVariable: 'STUDIO_SECRET' } });
+const custom = m.createEmailVerification({ records: createStore({ now }), codes: shortCodes(17), now, env: { SHOP_TOKEN_SECRET: env.EMAIL_TOKEN_SECRET },
+  settings: { codeLength: 8, cookieName: 'shop_email', tokenMinutes: 10, tokenSecretVariable: 'SHOP_TOKEN_SECRET' } });
 const long = await custom.start('ana@example.com');
 assert.match(long.code, /^[A-Z2-9]{8}$/);
 const remembered = await custom.confirm('ana@example.com', long.code);
-assert.ok(remembered.setCookie.startsWith(`studio_email=${encodeURIComponent(remembered.token)};`));
+assert.ok(remembered.setCookie.startsWith(`shop_email=${encodeURIComponent(remembered.token)};`));
 assert.ok(remembered.setCookie.includes('Max-Age=600'));
 assert.equal(remembered.expiresAt.getTime(), Math.floor(clock / 1000) * 1000 + 10 * MINUTE);
 assert.equal(await custom.verifiedEmail(remembered.setCookie.split(';')[0]), 'ana@example.com');

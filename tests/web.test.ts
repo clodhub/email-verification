@@ -34,7 +34,7 @@ function codesFrom(list: string[] = []) {
   };
 }
 
-function studio(options: { list?: string[]; settings?: Record<string, unknown>; env?: Record<string, string> } = {}) {
+function shop(options: { list?: string[]; settings?: Record<string, unknown>; env?: Record<string, string> } = {}) {
   let clock = START;
   const now = () => new Date(clock);
   const records = createStore({ now });
@@ -50,8 +50,8 @@ test("the settings template names the five plain settings and renders to the def
     { codeLength: 6, expiryMinutes: 15, cookieName: "shop_email_verified", tokenMinutes: 30, tokenSecretVariable: "EMAIL_TOKEN_SECRET" });
   assert.deepEqual(settingsFrom(rendered.rawSettings), DEFAULT_SETTINGS);
   assert.deepEqual(installedSettings(), DEFAULT_SETTINGS);
-  assert.deepEqual(settingsFrom({ codeLength: 8, expiryMinutes: "60", cookieName: "studio_email", tokenMinutes: "45", tokenSecretVariable: "SHOP_SECRET" }),
-    { codeLength: 8, expiryMinutes: 60, cookieName: "studio_email", tokenMinutes: 45, tokenSecretVariable: "SHOP_SECRET" });
+  assert.deepEqual(settingsFrom({ codeLength: 8, expiryMinutes: "60", cookieName: "shop_email", tokenMinutes: "45", tokenSecretVariable: "SHOP_SECRET" }),
+    { codeLength: 8, expiryMinutes: 60, cookieName: "shop_email", tokenMinutes: 45, tokenSecretVariable: "SHOP_SECRET" });
   assert.throws(() => settingsFrom({ codeLength: 3 }), /codeLength is a whole number from 4 to 12/);
   assert.throws(() => settingsFrom({ expiryMinutes: "1441" }), RangeError);
   assert.throws(() => settingsFrom({ cookieName: "shop-email" }), /identifier/);
@@ -62,7 +62,7 @@ test("the settings template names the five plain settings and renders to the def
 
 test("addresses are kept trimmed and in lower case", () => {
   assert.equal(normaliseEmail(" Pablo@Example.com "), "pablo@example.com");
-  assert.equal(normaliseEmail("pablo+gifts@studio.example.com"), "pablo+gifts@studio.example.com");
+  assert.equal(normaliseEmail("pablo+gifts@shop.example.com"), "pablo+gifts@shop.example.com");
   for (const bad of ["pablo", "pablo@", "pablo@example", "pa blo@example.com", "@example.com", "pablo@exa@mple.com", 42, undefined]) {
     assert.equal(normaliseEmail(bad), null, String(bad));
   }
@@ -87,14 +87,14 @@ test("the service needs a store and the voucher codes, and creates its indexes",
   assert.throws(() => createEmailVerification({ records: createStore(), codes: {} as never }), TypeError);
   assert.throws(() => createEmailVerification({ records: undefined as never, codes: codesFrom() }), TypeError);
   assert.throws(() => createEmailVerification({ records: createStore(), codes: codesFrom(), settings: { cookieName: "no good" } }), RangeError);
-  const { verification, records } = studio();
+  const { verification, records } = shop();
   await verification.ensureIndexes();
   await verification.ensureIndexes();
   assert.deepEqual(await records.collection(EMAIL_CODES_COLLECTION).listIndexes(), [{ key: { email: 1 }, unique: true }, { key: { expiresAt: 1 }, expireAfterSeconds: 0 }]);
 });
 
 test("start keeps one code per address in the store, replacing the last", async () => {
-  const { verification, records, codes } = studio({ list: ["X4KM9P", "H7QR2T"] });
+  const { verification, records, codes } = shop({ list: ["X4KM9P", "H7QR2T"] });
   assert.deepEqual(await verification.start("nobody"), { ok: false, code: "INVALID_EMAIL" });
   assert.deepEqual(await verification.start(undefined), { ok: false, code: "INVALID_EMAIL" });
   const first = await verification.start(" Pablo@Example.com ");
@@ -113,7 +113,7 @@ test("start keeps one code per address in the store, replacing the last", async 
 });
 
 test("confirm accepts the current code once, then sets the cookie", async () => {
-  const { verification } = studio({ list: ["X4KM9P", "H7QR2T"] });
+  const { verification } = shop({ list: ["X4KM9P", "H7QR2T"] });
   await verification.start("pablo@example.com");
   await verification.start("pablo@example.com");
   assert.deepEqual(await verification.confirm("pablo@example.com", "X4KM9P"), { ok: false, code: "INVALID_CODE" });
@@ -128,7 +128,7 @@ test("confirm accepts the current code once, then sets the cookie", async () => 
     setCookie: `shop_email_verified=${tokenFor("pablo@example.com", expires)}; Max-Age=1800; Path=/; SameSite=Lax; HttpOnly`,
   });
   assert.deepEqual(await verification.confirm("pablo@example.com", "H7QR2T"), { ok: false, code: "INVALID_CODE" });
-  const secure = studio({ list: ["X4KM9P"] }).verification;
+  const secure = shop({ list: ["X4KM9P"] }).verification;
   await secure.start("pablo@example.com");
   const confirmedSecure = await secure.confirm("pablo@example.com", "X4KM9P", { secure: true });
   assert.ok(confirmedSecure.ok);
@@ -137,7 +137,7 @@ test("confirm accepts the current code once, then sets the cookie", async () => 
 });
 
 test("the token names the address for tokenMinutes, and a forged, altered, expired or foreign one names nothing", async () => {
-  const { verification, advance } = studio({ list: ["X4KM9P"] });
+  const { verification, advance } = shop({ list: ["X4KM9P"] });
   await verification.start("pablo@example.com");
   const confirmed = await verification.confirm("pablo@example.com", "X4KM9P");
   assert.ok(confirmed.ok);
@@ -159,18 +159,18 @@ test("the token names the address for tokenMinutes, and a forged, altered, expir
   assert.equal(await verification.verify(confirmed.token), "pablo@example.com");
   advance(1000);
   assert.equal(await verification.verify(confirmed.token), null);
-  const other = studio({ env: { EMAIL_TOKEN_SECRET: "o".repeat(40) } }).verification;
+  const other = shop({ env: { EMAIL_TOKEN_SECRET: "o".repeat(40) } }).verification;
   assert.equal(await other.verify(confirmed.token), null);
 });
 
 test("without the token secret nothing is sent or confirmed, and a short secret is refused when the service is created", async () => {
-  const closed = studio({ list: ["X4KM9P"], env: {} });
+  const closed = shop({ list: ["X4KM9P"], env: {} });
   assert.equal(closed.verification.configured(), false);
   assert.deepEqual(await closed.verification.start("pablo@example.com"), { ok: false, code: "NOT_CONFIGURED" });
   assert.deepEqual(closed.codes.lengths, []);
   assert.deepEqual(await closed.verification.confirm("pablo@example.com", "X4KM9P"), { ok: false, code: "NOT_CONFIGURED" });
   assert.equal(await closed.verification.verify(tokenFor("pablo@example.com", Math.floor(START / 1000) + 60, "")), null);
-  assert.equal(studio().verification.configured(), true);
+  assert.equal(shop().verification.configured(), true);
   assert.equal(MINIMUM_SECRET_LENGTH, 32);
   assert.throws(() => createEmailVerification({ records: createStore(), codes: codesFrom(), env: { EMAIL_TOKEN_SECRET: "s".repeat(31) } }),
     /EMAIL_TOKEN_SECRET holds a secret of 31 characters; it needs at least 32/);
@@ -183,7 +183,7 @@ test("without the token secret nothing is sent or confirmed, and a short secret 
 });
 
 test("after five wrong codes the address's code is refused until a new one is sent", async () => {
-  const { verification, records } = studio({ list: ["X4KM9P", "H7QR2T"] });
+  const { verification, records } = shop({ list: ["X4KM9P", "H7QR2T"] });
   assert.equal(MAXIMUM_FAILURES, 5);
   await verification.start("pablo@example.com");
   for (let i = 0; i < 4; i++) await verification.confirm("pablo@example.com", "WRONG1");
@@ -199,7 +199,7 @@ test("after five wrong codes the address's code is refused until a new one is se
 });
 
 test("codes typed together each take one of the five tries before they are compared", async () => {
-  const { verification, records } = studio({ list: ["X4KM9P", "H7QR2T"] });
+  const { verification, records } = shop({ list: ["X4KM9P", "H7QR2T"] });
   await verification.start("pablo@example.com");
   const typed = Array.from({ length: 40 }, (_, index) => (index === 30 ? "X4KM9P" : `WRONG${String(index).padStart(2, "0")}`));
   const answers = await Promise.all(typed.map((code) => verification.confirm("pablo@example.com", code)));
@@ -223,7 +223,7 @@ test("codes are kept in the store, so a code sent by one server instance is conf
 });
 
 test("codes expire after expiryMinutes, checked by the component as well as by the store's time-to-live index", async () => {
-  const { verification, advance, records } = studio({ list: ["X4KM9P", "H7QR2T"], settings: { expiryMinutes: 10 } });
+  const { verification, advance, records } = shop({ list: ["X4KM9P", "H7QR2T"], settings: { expiryMinutes: 10 } });
   await verification.start("pablo@example.com");
   advance(10 * MINUTE - 1);
   assert.equal(await records.collection(EMAIL_CODES_COLLECTION).countDocuments({}), 1);
@@ -248,8 +248,8 @@ test("codes expire after expiryMinutes, checked by the component as well as by t
 });
 
 test("settings reach the service: code length, cookie name, token lifetime and the secret's variable", async () => {
-  const { verification, codes } = studio({
-    settings: { codeLength: 8, cookieName: "studio_email", tokenMinutes: 10, tokenSecretVariable: "STUDIO_SECRET" }, env: { STUDIO_SECRET: SECRET },
+  const { verification, codes } = shop({
+    settings: { codeLength: 8, cookieName: "shop_email", tokenMinutes: 10, tokenSecretVariable: "SHOP_TOKEN_SECRET" }, env: { SHOP_TOKEN_SECRET: SECRET },
   });
   const started = await verification.start("pablo@example.com");
   assert.ok(started.ok);
@@ -258,13 +258,13 @@ test("settings reach the service: code length, cookie name, token lifetime and t
   const confirmed = await verification.confirm("pablo@example.com", started.code);
   assert.ok(confirmed.ok);
   assert.equal(confirmed.expiresAt.getTime(), START + 10 * MINUTE);
-  assert.equal(confirmed.setCookie, `studio_email=${confirmed.token}; Max-Age=600; Path=/; SameSite=Lax; HttpOnly`);
-  assert.equal(await verification.verifiedEmail(`studio_email=${confirmed.token}`), "pablo@example.com");
+  assert.equal(confirmed.setCookie, `shop_email=${confirmed.token}; Max-Age=600; Path=/; SameSite=Lax; HttpOnly`);
+  assert.equal(await verification.verifiedEmail(`shop_email=${confirmed.token}`), "pablo@example.com");
   assert.equal(await verification.verifiedEmail(`shop_email_verified=${confirmed.token}`), null);
 });
 
 test("unexpired codes move with the records store's export and import (migration.json)", async () => {
-  const { verification, records, now } = studio({ list: ["X4KM9P"] });
+  const { verification, records, now } = shop({ list: ["X4KM9P"] });
   await verification.start("pablo@example.com");
   const exported = records.exportAll();
   const lines = exported.trim().split("\n").map((line) => JSON.parse(line));
@@ -285,7 +285,7 @@ test("the example sends a link and confirms it from the link's query", async () 
   const routes = verificationRoutes({ records: createStore(), codes: codesFrom(["X4KM9P"]), env, send: async (to, link) => { sent.push({ to, link }); }, secure: true });
   assert.deepEqual(await routes.send({ email: "nope" }), { status: 400, json: { code: "INVALID_EMAIL" } });
   assert.deepEqual(await routes.send({ email: "Pablo@Example.com", language: "es" }), { status: 200, json: { ok: true } });
-  assert.deepEqual(sent, [{ to: "pablo@example.com", link: "https://studio.example.com/es/gift-cards?verify=X4KM9P&email=pablo%40example.com" }]);
+  assert.deepEqual(sent, [{ to: "pablo@example.com", link: "https://shop.example.com/es/gift-cards?verify=X4KM9P&email=pablo%40example.com" }]);
   const query = new URL(sent[0].link).searchParams;
   const confirmed = await routes.confirm({ email: query.get("email"), code: query.get("verify") });
   assert.equal(confirmed.status, 200);

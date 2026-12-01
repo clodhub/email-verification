@@ -48,7 +48,7 @@ No service or account: codes are kept in the records store; the application send
 - `node --test tests/web.test.ts` (web, required-local; tools: node 26.5)
 
 ## Scenarios and presentation
-Pablo buys a gift card at Example Studio and gives `pablo@example.com`; the shop emails him a link with the code `X4KM9P`. He opens it on his phone a few minutes later, served by another server instance than the one that sent it: the code is confirmed, the cookie names his address for 30 minutes, and the purchase continues without asking again. In the studio's app, the same confirmation gives the app the token it sends with the purchase. A code opened after 15 minutes, or a second time, is refused and he asks for a new one.
+Pablo buys a gift card at Example Shop and gives `pablo@example.com`; the shop emails him a link with the code `X4KM9P`. He opens it on his phone a few minutes later, served by another server instance than the one that sent it: the code is confirmed, the cookie names his address for 30 minutes, and the purchase continues without asking again. In the shop's app, the same confirmation gives the app the token it sends with the purchase. A code opened after 15 minutes, or a second time, is refused and he asks for a new one.
 
 ## Updates and removal
 Patch updates replace the files only. Codes are short-lived documents of the records store's `emailCodes` collection (`interfaces/email-code.schema.json`); an export and import moves the unexpired ones. Removing the component leaves at most the last 15 minutes of codes, which the store's time-to-live index removes; drop the collection to remove them at once. Tokens live only in shoppers' cookies and apps, for 30 minutes; a new token secret ends them all.

@@ -1,6 +1,6 @@
 {
   "name": "email-verification",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "sourceRevision": "219d7dc979278f850fe0efd83c5e11eee26c3217",
   "title": "Email verification",
   "description": "Short codes sent to an email address and kept in a records store until they expire, then a signed token that names the confirmed address for half an hour, as a browser's cookie or for an app.",
@@ -104,7 +104,7 @@
     "integration": "Server only. Create the service once per process with `createEmailVerification({ records, codes })`: the shop's records store and the voucher-codes component. The send route calls `start(email)` and, when it is ok, emails `verificationPath(page, email, code)`; the confirm route (or the page the link opens) calls `confirm(email, code, { secure })` with `secure` true on an https site, returns `setCookie` as the response's `Set-Cookie` header and `token` with `expiresAt` in its body. The purchase route compares the address `verify(token)` gives for the token an app sends, or `verifiedEmail(request cookie header)` gives for a browser, with the buyer's address; a route that answers what an address has booked and bought takes the address `verify(token)` gives. Without the secret, `start` and `confirm` answer `NOT_CONFIGURED`; `configured()` says so in advance.",
     "infrastructure": "No service or account: codes are kept in the records store; the application sends the email through its mail component. The token secret lives in the host's environment variables. Rate-limit the send route so nobody can flood an address with codes.",
     "verification": "`tests/web.test.ts` checks the settings template and its defaults, address normalising, verification links, the cookie writer and reader, the indexes, one code per address replaced by each start (also when two starts race), single-use confirmation that ignores case and surrounding space, the token and its cookie (HttpOnly, with and without `Secure`) against an HMAC computed with node:crypto, forged, altered, foreign, too long-lived and expired tokens and the plain address naming nothing, no secret giving `NOT_CONFIGURED` and a short one refused at start, the limit of five wrong codes, also for codes typed together, a code sent by one server instance and confirmed by another, expiry with and without a store that removes expired codes at once, settings reaching the service, export and import with the records store, and the example's two routes. The email-verification class suite (`classes/email-verification-class/check.mjs`) checks the shared contract against any implementation.",
-    "scenarios": "Pablo buys a gift card at Example Studio and gives `pablo@example.com`; the shop emails him a link with the code `X4KM9P`. He opens it on his phone a few minutes later, served by another server instance than the one that sent it: the code is confirmed, the cookie names his address for 30 minutes, and the purchase continues without asking again. In the studio's app, the same confirmation gives the app the token it sends with the purchase. A code opened after 15 minutes, or a second time, is refused and he asks for a new one.",
+    "scenarios": "Pablo buys a gift card at Example Shop and gives `pablo@example.com`; the shop emails him a link with the code `X4KM9P`. He opens it on his phone a few minutes later, served by another server instance than the one that sent it: the code is confirmed, the cookie names his address for 30 minutes, and the purchase continues without asking again. In the shop's app, the same confirmation gives the app the token it sends with the purchase. A code opened after 15 minutes, or a second time, is refused and he asks for a new one.",
     "updates": "Patch updates replace the files only. Codes are short-lived documents of the records store's `emailCodes` collection (`interfaces/email-code.schema.json`); an export and import moves the unexpired ones. Removing the component leaves at most the last 15 minutes of codes, which the store's time-to-live index removes; drop the collection to remove them at once. Tokens live only in shoppers' cookies and apps, for 30 minutes; a new token secret ends them all."
   },
   "agentInstructions": "Select this component for the email-verification slot when the shop confirms customers' addresses: before it sells gift cards or packs, or before its apps bring back what an address has booked and bought. Connect `records` to the shop's records store and `voucher-codes` to the voucher-codes component. Set `tokenSecret` from the recipe's signing secret reference question; the deployment must expose that secret under the variable `tokenSecretVariable` names. Keep the other defaults unless the owner asks otherwise; if the owner renames the cookie, update the shop's cookie page with the new name.",
@@ -236,13 +236,13 @@
     {
       "reference": {
         "name": "pkg:clod/com.clodhub/email-verification-class",
-        "version": "1.0.0",
-        "digest": "f7a454e1a043a7a7a84b3ca3a210549ce56144604e4d80e9dac71e4706221275"
+        "version": "1.1.0",
+        "digest": "1cb604a60667bd9b2c31defc42d0d257783df7d6182025aecb33b482705ea698"
       },
       "descriptor": {
         "format": 3,
         "name": "pkg:clod/com.clodhub/email-verification-class",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "title": "Email verification",
         "summary": "Short codes sent to an email address, kept in a records store until they expire, and a signed token that names the confirmed address, as a browser's cookie or for an app",
         "category": "people-and-accounts/identity-verification",
@@ -296,7 +296,7 @@
         "inventory": [
           {
             "path": "classes/email-verification-class/check.mjs",
-            "digest": "ee4571526e1a7ecafa0ebe47532d51c88df7b5ba290445a5fc1145ba5d2a070a"
+            "digest": "7407347d80e2ba19cec5e6c7a3f75e3b59a7d3470345e8728ee673928725d53a"
           },
           {
             "path": "classes/email-verification-class/email-code.schema.json",
@@ -346,8 +346,8 @@
   "implements": [
     {
       "name": "pkg:clod/com.clodhub/email-verification-class",
-      "version": "1.0.0",
-      "digest": "f7a454e1a043a7a7a84b3ca3a210549ce56144604e4d80e9dac71e4706221275"
+      "version": "1.1.0",
+      "digest": "1cb604a60667bd9b2c31defc42d0d257783df7d6182025aecb33b482705ea698"
     }
   ],
   "release": {
